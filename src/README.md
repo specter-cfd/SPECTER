@@ -313,10 +313,11 @@ applied in order (see `ic/ic_velocity.f90`):
     walls (Clever & Busse), with parameters in the list `cbnoise_v`
     (`u0`, `kdn`, `kup`, `nmin`, `nmax` and `rphase`; `u0` is the
     energy `<|v|^2>`).
-- `couette_v`: adds to vx the laminar Couette profile between the
-    wall velocities `vxzsta` and `vxzend` (list `couette_v`).
-- `poiseuille_v`: adds to vx the laminar Poiseuille profile of the
-    forcing `f0` with viscosity `nu` (list `poiseuille_v`).
+- `couette_v`: adds to vx and vy the laminar Couette profile between
+    the wall velocities of the list `velbound`.
+- `poiseuille_v`: adds to vx and vy the laminar Poiseuille profiles
+    of the forcings `fx` and `fy` with viscosity `nu` (list
+    `poiseuille_v`).
 
 The profiles add to the previous field, so they go after another
 initial condition: `"cbnoise_v;couette_v"` is noise plus Couette,
@@ -334,8 +335,8 @@ forces = "uniform_fv,constant_fv"
 `forces` holds one or more pairs `forcing,update` separated by `;`
 (see `force/force_velocity.f90`). The forcings are
 - `null_fv`: null forcing.
-- `uniform_fv`: uniform forcing `f0` along x, the mean pressure
-    gradient of a Poiseuille flow (list `uniform_fv`, with `f0`).
+- `uniform_fv`: uniform forcing `fx` along x and `fy` along y, the
+    mean pressure gradient of a Poiseuille flow (list `uniform_fv`).
 - `cbnoise_fv`: incompressible noise that satisfies no-slip at the
     walls (list `cbnoise_fv`, with the parameters of `cbnoise_v` and
     `f0` instead of `u0`).

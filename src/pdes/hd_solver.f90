@@ -56,8 +56,6 @@ module hd_mod
     logical           :: binit_  = .false. ! is initialized?
     type (NHTraits)   :: traits_
     type  (BCPLAN)    :: vplanbc_          ! velocity boundary plan
-    real (kind=GP)    :: vzsta_(2)         ! wall velocity at z=0
-    real (kind=GP)    :: vzend_(2)         ! wall velocity at z=Lz
     complex(kind=GP), allocatable, dimension(:,:,:) :: pr_ ! pressure p'=p*dt
   CONTAINS
     procedure, public :: init          =>          init_impl ! init method

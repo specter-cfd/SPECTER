@@ -9,7 +9,7 @@
 !
 ! Forces avaliable:
 !   null_fv    : Null forcing of the velocity field
-!   uniform_fv : Uniform forcing along x (mean pressure gradient)
+!   uniform_fv : Uniform forcing along x and y (mean pressure gradient)
 !   cbnoise_fv : Incompressible noise that satisfies no-slip
 !
 ! Update methods available:
@@ -98,9 +98,10 @@ CONTAINS
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !! Uniform forcing along x (mean pressure gradient)
+  !! Uniform forcing along x and y (mean pressure gradient)
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !   f0: amplitude of the forcing
+  !   fx: amplitude of the forcing along x (0 by default)
+  !   fy: amplitude of the forcing along y (0 by default)
   subroutine init_uniformfv(this,solver,state)
     use gstate_mod
     use hd_mod
@@ -112,19 +113,21 @@ CONTAINS
     class(forceUniform_fv), intent   (in) :: this
     class(EquationBase)   , intent(inout) :: solver
     type   (GStateComp)   , intent(inout) :: state(:)
-    real   (kind=GP)                      :: f0
+    real   (kind=GP)                      :: fx,fy
     integer                               :: i,j,k
 
-    namelist/ uniform_fv / f0
+    namelist/ uniform_fv / fx,fy
     select type (solver)
     class is (VelocityBase)
     ! Read parameters from a namelist in the input file
+    fx = 0.0_GP; fy = 0.0_GP
     if ( myrank .eq. 0 ) then
       open(1,file=solver%infile_,status='unknown',form="formatted")
       read(1,NML=uniform_fv)
       close(1)
     endif
-    call mpi_bcast(f0,1,GC_REAL,0,MPI_COMM_WORLD,ierr)
+    call mpi_bcast(fx,1,GC_REAL,0,MPI_COMM_WORLD,ierr)
+    call mpi_bcast(fy,1,GC_REAL,0,MPI_COMM_WORLD,ierr)
 !$omp parallel do collapse(2) private (k)
       DO i = ista,iend
          DO j = 1,ny
@@ -138,7 +141,9 @@ CONTAINS
     ! The (0,0,0) mode is in the task with ista = 1
     if ( ista .eq. 1 ) then
       state(solver%VELOCITY)%ccomp(1,1,1) = &
-           f0*real(nx,kind=GP)*real(ny,kind=GP)*real(nz,kind=GP)
+           fx*real(nx,kind=GP)*real(ny,kind=GP)*real(nz,kind=GP)
+      state(solver%VELOCITY+1)%ccomp(1,1,1) = &
+           fy*real(nx,kind=GP)*real(ny,kind=GP)*real(nz,kind=GP)
     endif
     class default
       error stop "This solver does not support velocity forcing"

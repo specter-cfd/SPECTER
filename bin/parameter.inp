@@ -82,16 +82,11 @@ nmax = 3             ! maximum Chandrasekhar-Reid harmonic
 rphase = .false.     ! random phase for Psi if .true.
 /
 
-! Laminar Couette profile, added to vx
-&couette_v
-vxzsta = 0.0         ! velocity of the wall at z=0 (as in &velbound)
-vxzend = 0.0         ! velocity of the wall at z=Lz (as in &velbound)
-/
-
-! Laminar Poiseuille profile, added to vx
+! Laminar Poiseuille profile, added to vx and vy
 &poiseuille_v
-f0 = 1.0             ! amplitude of the forcing (as in &uniform_fv)
-nu = 1.e-3           ! kinematic viscosity (as in &HD)
+fx = 0.0             ! amplitude of the forcing along x
+fy = 0.0             ! amplitude of the forcing along y
+nu = 1.e-3           ! kinematic viscosity
 /
 
 ! Mechanical forcing (see src/force/force_velocity.f90): pairs
@@ -100,9 +95,10 @@ nu = 1.e-3           ! kinematic viscosity (as in &HD)
 forces = "uniform_fv,constant_fv" ! null_fv, uniform_fv or cbnoise_fv; constant_fv or shuffle_fv
 /
 
-! Uniform forcing along x (mean pressure gradient)
+! Uniform forcing along x and y (mean pressure gradient)
 &uniform_fv
-f0 = 1.0             ! amplitude of the forcing
+fx = 1.0             ! amplitude of the forcing along x
+fy = 0.0             ! amplitude of the forcing along y
 /
 
 ! Incompressible noise that satisfies no-slip at the walls

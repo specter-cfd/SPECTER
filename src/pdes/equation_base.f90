@@ -42,9 +42,11 @@ module equationbase_mod
   end type EquationBase
 
   type, abstract, extends(EquationBase) :: VelocityBase
-      integer :: VELOCITY    ! start of velocity sector
-      integer :: nd_         ! problem dimension
-      integer :: nc_         ! # vector field components
+      integer       :: VELOCITY  ! start of velocity sector
+      integer       :: nd_       ! problem dimension
+      integer       :: nc_       ! # vector field components
+      real(kind=GP) :: vzsta_(2) ! wall velocity (vx,vy) at z=0
+      real(kind=GP) :: vzend_(2) ! wall velocity (vx,vy) at z=Lz
   end type VelocityBase
 
   abstract interface
