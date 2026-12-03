@@ -48,7 +48,7 @@ If you are running **SPECTER** in a cluster that uses a queuing system like `TOR
 
 Forcing and initial conditions
 ------------------------------
-The initial velocity field is chosen at run time with the list `iclist` of the namelist `initial_conditions` in `parameter.inp` (null field, noise that satisfies no-slip, and the laminar Couette and Poiseuille profiles, see `src/ic/ic_velocity.f90` and `src/README.md`). The mechanical forcing is also chosen at run time, with the list `forces` of the namelist `forcing` (null forcing, or a uniform forcing along x, see `src/force/force_velocity.f90`).
+The initial velocity field is chosen at run time with the list `iclist` of the namelist `initial_conditions` in `parameter.inp` (null field, noise that satisfies no-slip, and the laminar Couette and Poiseuille profiles, see `src/ic/ic_velocity.f90` and `src/README.md`). The mechanical forcing is also chosen at run time, with the list `forces` of the namelist `forcing` (null forcing, or a uniform forcing along x and y, see `src/force/force_velocity.f90`).
 
 Getting FC-Gram tables
 ----------------------

@@ -11,8 +11,9 @@
 !   null_v       : Null velocity field
 !   cbnoise_v    : Incompressible noise that satisfies no-slip at the
 !                  walls (Clever & Busse)
-!   couette_v    : Adds the laminar Couette profile to vx
-!   poiseuille_v : Adds the laminar Poiseuille profile to vx
+!   couette_v    : Adds the laminar Couette profile to vx and vy, with
+!                  the wall velocities of &velbound
+!   poiseuille_v : Adds the laminar Poiseuille profile to vx and vy
 !
 ! SPECTER version of GHOST's ic_velocity.f90 (new_paradigm branch).
 ! cbnoise_v is the noise of examples/initialv.f90 of SPECTER
@@ -139,7 +140,7 @@ CONTAINS
   !! Derivatives in z direction are calculated analytically, to
   !! have a more accurate initial condition (specially the no-slip)
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !   u0    : amplitude of the velocity
+  !   u0    : energy of the velocity, <|v|^2> (see normvec)
   !   kdn   : minimum perpendicular wave number
   !   kup   : maximum perpendicular wave number
   !   nmin  : minimum Chandrasekhar-Reid harmonic
@@ -383,10 +384,9 @@ CONTAINS
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !! Adds the laminar Couette profile to vx
+  !! Adds the laminar Couette profile to vx and vy, with the
+  !! wall velocities of &velbound (c=1 is vx and c=2 is vy)
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !   vxzsta: velocity of the wall at z=0
-  !   vxzend: velocity of the wall at z=Lz
   subroutine init_couettev(this,solver,state)
     use gstate_mod
     use hd_mod
@@ -401,36 +401,30 @@ CONTAINS
     class(EquationBase), intent(inout)          :: solver
     type   (GStateComp), intent(inout)          :: state(:)
     real   (kind=GP), pointer, dimension(:,:,:) :: R1
-    real   (kind=GP)                            :: vxzsta,vxzend
-    integer                                     :: i,j,k
+    real   (kind=GP)                            :: vsta,vend
+    integer                                     :: c,i,j,k
     logical                                     :: bret
 
-    namelist/ couette_v / vxzsta,vxzend
     call solver%workspace_%get_real_tmp(R1,bret)
     select type (solver)
     class is (VelocityBase)
-    ! Read parameters from a namelist in the input file
-    if ( myrank .eq. 0 ) then
-      open(1,file=solver%infile_,status='unknown',form="formatted")
-      read(1,NML=couette_v)
-      close(1)
-    endif
-    call mpi_bcast(vxzsta,1,GC_REAL,0,MPI_COMM_WORLD,ierr)
-    call mpi_bcast(vxzend,1,GC_REAL,0,MPI_COMM_WORLD,ierr)
-
-    CALL fftp3d_complex_to_real(planfc,state(solver%VELOCITY)%ccomp, &
-                   R1,MPI_COMM_WORLD)
-    R1 = R1/nx/ny/nz
+    do c = 1,2
+      vsta = solver%vzsta_(c)
+      vend = solver%vzend_(c)
+      CALL fftp3d_complex_to_real(planfc,state(solver%VELOCITY+c-1)%ccomp, &
+                     R1,MPI_COMM_WORLD)
+      R1 = R1/nx/ny/nz
 !$omp parallel do collapse(2) private (i)
-    DO k = ksta,kend
-       DO j = 1,ny
-          DO CONCURRENT (i=1:nx)
-             R1(i,j,k) = R1(i,j,k)+(vxzend-vxzsta)*z(k)/Lz+vxzsta
-          END DO
-       END DO
-    END DO
-    CALL fftp3d_real_to_complex(planfc,R1, & !vx
-                   state(solver%VELOCITY)%ccomp,MPI_COMM_WORLD)
+      DO k = ksta,kend
+         DO j = 1,ny
+            DO CONCURRENT (i=1:nx)
+               R1(i,j,k) = R1(i,j,k)+(vend-vsta)*z(k)/Lz+vsta
+            END DO
+         END DO
+      END DO
+      CALL fftp3d_real_to_complex(planfc,R1, &
+                     state(solver%VELOCITY+c-1)%ccomp,MPI_COMM_WORLD)
+    end do
     class default
       error stop "This solver does not support velocity field ICs"
     end select
@@ -439,10 +433,12 @@ CONTAINS
 
 
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !! Adds the laminar Poiseuille profile f0 z (Lz-z)/(2 nu) to vx
+  !! Adds the laminar Poiseuille profiles fx z (Lz-z)/(2 nu)
+  !! to vx and fy z (Lz-z)/(2 nu) to vy
   !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-  !   f0: amplitude of the forcing (as in &uniform_fv)
-  !   nu: kinematic viscosity (as in &HD)
+  !   fx: amplitude of the forcing along x (0 by default)
+  !   fy: amplitude of the forcing along y (0 by default)
+  !   nu: kinematic viscosity
   subroutine init_poiseuillev(this,solver,state)
     use gstate_mod
     use hd_mod
@@ -457,21 +453,23 @@ CONTAINS
     class(EquationBase), intent(inout)          :: solver
     type   (GStateComp), intent(inout)          :: state(:)
     real   (kind=GP), pointer, dimension(:,:,:) :: R1
-    real   (kind=GP)                            :: f0,nu
+    real   (kind=GP)                            :: fx,fy,nu
     integer                                     :: i,j,k
     logical                                     :: bret
 
-    namelist/ poiseuille_v / f0,nu
+    namelist/ poiseuille_v / fx,fy,nu
     call solver%workspace_%get_real_tmp(R1,bret)
     select type (solver)
     class is (VelocityBase)
     ! Read parameters from a namelist in the input file
+    fx = 0.0_GP; fy = 0.0_GP
     if ( myrank .eq. 0 ) then
       open(1,file=solver%infile_,status='unknown',form="formatted")
       read(1,NML=poiseuille_v)
       close(1)
     endif
-    call mpi_bcast(f0,1,GC_REAL,0,MPI_COMM_WORLD,ierr)
+    call mpi_bcast(fx,1,GC_REAL,0,MPI_COMM_WORLD,ierr)
+    call mpi_bcast(fy,1,GC_REAL,0,MPI_COMM_WORLD,ierr)
     call mpi_bcast(nu,1,GC_REAL,0,MPI_COMM_WORLD,ierr)
 
     CALL fftp3d_complex_to_real(planfc,state(solver%VELOCITY)%ccomp, &
@@ -481,12 +479,26 @@ CONTAINS
     DO k = ksta,kend
        DO j = 1,ny
           DO CONCURRENT (i=1:nx)
-             R1(i,j,k) = R1(i,j,k)-f0*z(k)*(z(k)-Lz)/(2*nu)
+             R1(i,j,k) = R1(i,j,k)-fx*z(k)*(z(k)-Lz)/(2*nu)
           END DO
        END DO
     END DO
     CALL fftp3d_real_to_complex(planfc,R1, & !vx
                    state(solver%VELOCITY)%ccomp,MPI_COMM_WORLD)
+
+    CALL fftp3d_complex_to_real(planfc,state(solver%VELOCITY+1)%ccomp, &
+                   R1,MPI_COMM_WORLD)
+    R1 = R1/nx/ny/nz
+!$omp parallel do collapse(2) private (i)
+    DO k = ksta,kend
+       DO j = 1,ny
+          DO CONCURRENT (i=1:nx)
+             R1(i,j,k) = R1(i,j,k)-fy*z(k)*(z(k)-Lz)/(2*nu)
+          END DO
+       END DO
+    END DO
+    CALL fftp3d_real_to_complex(planfc,R1, & !vy
+                   state(solver%VELOCITY+1)%ccomp,MPI_COMM_WORLD)
     class default
       error stop "This solver does not support velocity field ICs"
     end select
